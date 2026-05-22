@@ -913,6 +913,31 @@ tbody tr:hover {
   color: #6c757d;
 }
 
+.cwv-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 10px;
+  font-size: 0.8em;
+  font-weight: 600;
+  cursor: default;
+  white-space: nowrap;
+}
+
+.cwv-pass {
+  background-color: #d4edda;
+  color: #155724;
+}
+
+.cwv-fail {
+  background-color: #f8d7da;
+  color: #721c24;
+}
+
+.cwv-na {
+  background-color: #e9ecef;
+  color: #6c757d;
+}
+
 /* 페이지네이션 */
 .pagination {
   display: flex;

@@ -48,6 +48,7 @@ function initDatabase() {
       tbt INTEGER,
       speed_index REAL,
       cls REAL,
+      inp REAL,
       tti REAL,
       measurement_time TEXT,
       issues TEXT,

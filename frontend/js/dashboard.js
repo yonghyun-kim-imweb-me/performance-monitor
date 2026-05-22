@@ -120,21 +120,39 @@ function getStatusKorean(status) {
   return status;
 }
 
+// Google CWV 3종 통과 여부 배지
+// LCP ≤2.5s / CLS ≤0.1 / INP ≤200ms (INP는 field data 없으면 판정 제외)
+function getCwvBadge(lcp, cls, inp) {
+  const lcpVal = parseFloat(lcp);
+  if (!lcp || lcp === '-' || isNaN(lcpVal)) {
+    return '<span class="cwv-badge cwv-na" title="데이터 없음">CWV -</span>';
+  }
+  const lcpOk = lcpVal <= 2.5;
+  const clsOk = cls == null || parseFloat(cls) <= 0.1;
+  const inpOk = inp == null || inp <= 200;
+  const allOk = lcpOk && clsOk && inpOk;
+  const inpLabel = inp == null ? '데이터 없음' : (inpOk ? `${inp}ms ✅` : `${inp}ms ❌`);
+  const tip = `LCP: ${lcpOk ? lcpVal.toFixed(2) + 's ✅' : lcpVal.toFixed(2) + 's ❌'} | CLS: ${cls == null ? '-' : (clsOk ? parseFloat(cls).toFixed(3) + ' ✅' : parseFloat(cls).toFixed(3) + ' ❌')} | INP: ${inpLabel}`;
+  return `<span class="cwv-badge ${allOk ? 'cwv-pass' : 'cwv-fail'}" title="${tip}">CWV ${allOk ? '✅' : '❌'}</span>`;
+}
+
 // ==================== 대시보드 로드 ====================
 
 async function loadDashboard() {
   try {
     showLoading();
-    
-    const response = await fetch(`${API_BASE}/measurements`, {
-      headers: getAuthHeaders()
-    });
-    if (!response.ok) {
+
+    const [measResponse, statsResponse] = await Promise.all([
+      fetch(`${API_BASE}/measurements`, { headers: getAuthHeaders() }),
+      fetch(`${API_BASE}/stats`, { headers: getAuthHeaders() })
+    ]);
+    if (!measResponse.ok) {
       throw new Error('데이터를 불러오는데 실패했습니다.');
     }
-    
-    const data = await response.json();
-    
+
+    const data = await measResponse.json();
+    const statsData = statsResponse.ok ? await statsResponse.json() : null;
+
     // 배열 형식 확인 및 변환
     if (Array.isArray(data)) {
       allMeasurements = data;
@@ -144,10 +162,12 @@ async function loadDashboard() {
       allMeasurements = [];
       console.warn('예상치 못한 응답 형식:', data);
     }
-    
+
     console.log('로드된 데이터:', allMeasurements.length, '개');
-    
-    displaySummary(allMeasurements);
+
+    // statsData.total_measurements = count=exact 기반 실제 DB 총 횟수
+    const actualTotalCount = statsData?.total_measurements ?? allMeasurements.length;
+    displaySummary(allMeasurements, actualTotalCount);
     displayStatusDistribution(allMeasurements);
     displayNetworkComparison(allMeasurements);
     displayPerformanceTrend(allMeasurements);
@@ -165,7 +185,7 @@ async function loadDashboard() {
 
 // ==================== 통합 요약 ====================
 
-function displaySummary(measurements) {
+function displaySummary(measurements, totalCount) {
   const avgPerf = document.getElementById('avgPerformance');
   const totalUrls = document.getElementById('totalUrls');
   const totalMeas = document.getElementById('totalMeasurements');
@@ -190,7 +210,8 @@ function displaySummary(measurements) {
 
   avgPerf.textContent = Math.round(avgScore);
   totalUrls.textContent = uniqueUrlNetworks.length;
-  totalMeas.textContent = measurements.length;
+  // /api/stats의 count=exact 기반 실제 총 횟수 사용 (limit 10000 고정값 방지)
+  totalMeas.textContent = (totalCount ?? measurements.length).toLocaleString();
 }
 
 // ==================== 데일리 상태별 분포 ====================
@@ -663,6 +684,8 @@ function displayMeasurements(measurements, network) {
         fcps: [],
         lcps: [],
         tbts: [],
+        clss: [],
+        inps: [],
         latest_measured_at: m.measured_at,
         count: 0
       };
@@ -674,6 +697,8 @@ function displayMeasurements(measurements, network) {
       grouped[key].fcps.push(m.fcp);
       grouped[key].lcps.push(m.lcp);
       grouped[key].tbts.push(m.tbt);
+      if (m.cls != null) grouped[key].clss.push(m.cls);
+      if (m.inp != null) grouped[key].inps.push(m.inp);
     }
     grouped[key].count++;
     
@@ -697,6 +722,8 @@ function displayMeasurements(measurements, network) {
         avg_fcp: '-',
         avg_lcp: '-',
         avg_tbt: '-',
+        avg_cls: null,
+        avg_inp: null,
         status: 'Failed',
         latest_measured_at: data.latest_measured_at,
         count: data.count
@@ -707,6 +734,8 @@ function displayMeasurements(measurements, network) {
     const avg_fcp = data.fcps.reduce((a, b) => a + b, 0) / data.fcps.length;
     const avg_lcp = data.lcps.reduce((a, b) => a + b, 0) / data.lcps.length;
     const avg_tbt = data.tbts.reduce((a, b) => a + b, 0) / data.tbts.length;
+    const avg_cls = data.clss.length > 0 ? data.clss.reduce((a, b) => a + b, 0) / data.clss.length : null;
+    const avg_inp = data.inps.length > 0 ? data.inps.reduce((a, b) => a + b, 0) / data.inps.length : null;
 
     let status = 'Good';
     if (avg_score < 50) status = 'Poor';
@@ -721,6 +750,8 @@ function displayMeasurements(measurements, network) {
       avg_fcp: avg_fcp.toFixed(2),
       avg_lcp: avg_lcp.toFixed(2),
       avg_tbt: Math.round(avg_tbt),
+      avg_cls: avg_cls,
+      avg_inp: avg_inp,
       status: status,
       latest_measured_at: data.latest_measured_at,
       count: data.count
@@ -735,10 +766,10 @@ function displayMeasurements(measurements, network) {
   });
   
   if (averaged.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;">측정 데이터가 없습니다.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;">측정 데이터가 없습니다.</td></tr>';
     return;
   }
-  
+
   tbody.innerHTML = averaged.map(m => `
     <tr>
       <td>${formatDateTime(m.latest_measured_at)}</td>
@@ -747,6 +778,7 @@ function displayMeasurements(measurements, network) {
       <td>${m.page_detail || '-'}</td>
       <td>${m.avg_score || '-'}</td>
       <td><span class="status-badge status-${m.status.toLowerCase().replace(' ', '-')}">${getStatusKorean(m.status)}</span></td>
+      <td>${getCwvBadge(m.avg_lcp, m.avg_cls, m.avg_inp)}</td>
       <td>${m.avg_fcp === '-' ? '-' : m.avg_fcp + 's'}</td>
       <td>${m.avg_lcp === '-' ? '-' : m.avg_lcp + 's'}</td>
       <td>${m.avg_tbt === '-' ? '-' : m.avg_tbt + 'ms'}</td>
@@ -950,7 +982,7 @@ function displayHistoryTable(history) {
   }
 
   if (history.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;">측정 이력이 없습니다.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;">측정 이력이 없습니다.</td></tr>';
     return;
   }
 
@@ -971,6 +1003,7 @@ function displayHistoryTable(history) {
       <td>${formatDateTime(h.measured_at)}</td>
       <td>${hasValidScore ? h.performance_score : '-'}</td>
       <td><span class="status-badge status-${displayStatus.toLowerCase().replace(' ', '-')}">${getStatusKorean(displayStatus)}</span></td>
+      <td>${hasValidScore ? getCwvBadge(h.lcp, h.cls, h.inp) : '<span class="cwv-badge cwv-na">CWV -</span>'}</td>
       <td>${hasValidScore && h.fcp != null ? h.fcp.toFixed(2) + 's' : '-'}</td>
       <td>${hasValidScore && h.lcp != null ? h.lcp.toFixed(2) + 's' : '-'}</td>
       <td>${hasValidScore && h.tbt != null ? Math.round(h.tbt) + 'ms' : '-'}</td>

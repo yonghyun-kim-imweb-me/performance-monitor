@@ -61,6 +61,8 @@ function extractDiagnostics(lighthouseResult) {
     }
   }
 
+  // INP 체크는 measurePageSpeed에서 별도 처리 (CrUX field data 기반)
+
   // Speed Index 체크 (3.4초 초과)
   if (audits['speed-index']) {
     const si = audits['speed-index'].numericValue / 1000;
@@ -199,8 +201,12 @@ async function measurePageSpeed(url, network = 'Mobile') {
     const lighthouseResult = response.data.lighthouseResult;
     const categories = lighthouseResult.categories;
     const audits = lighthouseResult.audits;
+    const loadingExp = response.data.loadingExperience;
 
     const performanceScore = Math.round(categories.performance.score * 100);
+
+    // INP: CrUX field data (p75, ms). 트래픽이 적은 URL은 null
+    const inp = loadingExp?.metrics?.INTERACTION_TO_NEXT_PAINT?.percentile ?? null;
 
     const metrics = {
       fcp: audits['first-contentful-paint']?.numericValue / 1000 || 0,
@@ -208,12 +214,25 @@ async function measurePageSpeed(url, network = 'Mobile') {
       tbt: audits['total-blocking-time']?.numericValue || 0,
       cls: audits['cumulative-layout-shift']?.numericValue || 0,
       speed_index: audits['speed-index']?.numericValue / 1000 || 0,
-      tti: audits['interactive']?.numericValue / 1000 || 0
+      tti: audits['interactive']?.numericValue / 1000 || 0,
+      inp: inp
     };
 
     const issues = extractDiagnostics(lighthouseResult);
+
+    // INP 진단 (field data 있을 때만)
+    if (inp !== null) {
+      if (inp > 500) {
+        issues.push(`INP 나쁨 (${inp}ms) - 인터랙션 응답 심각 지연`);
+      } else if (inp > 200) {
+        issues.push(`INP 개선 필요 (${inp}ms) - 인터랙션 응답 지연`);
+      }
+    }
+
     const suggestions = extractOpportunities(lighthouseResult);
 
+    // Lighthouse 점수 기반 상태 (기존 데이터와 일관성 유지)
+    // CWV 통과 여부는 프론트엔드에서 lcp/cls/inp 컬럼으로 별도 표시
     let status = 'Good';
     if (performanceScore === 0) status = 'Failed';
     else if (performanceScore < 50) status = 'Poor';
@@ -230,6 +249,7 @@ async function measurePageSpeed(url, network = 'Mobile') {
       lcp: metrics.lcp,
       tbt: metrics.tbt,
       cls: metrics.cls,
+      inp: metrics.inp,
       speed_index: metrics.speed_index,
       tti: metrics.tti,
       measurement_time: getKoreaDateTimeString(),  // 한국시간 문자열
