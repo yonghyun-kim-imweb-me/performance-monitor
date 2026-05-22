@@ -177,6 +177,7 @@
             <div class="daily-status-section">
               <h3>📊 데일리 상태별 분포 <span class="daily-status-date" id="dailyStatusDate"></span></h3>
               <div class="daily-status-bars">
+                <div class="daily-status-group-label">Lighthouse 점수</div>
                 <div class="daily-status-item">
                   <span class="daily-status-label good">Good</span>
                   <span class="daily-status-value" id="dailyGoodCount">0개 (0%)</span>
@@ -190,8 +191,17 @@
                   <span class="daily-status-value" id="dailyPoorCount">0개 (0%)</span>
                 </div>
                 <div class="daily-status-item">
-                  <span class="daily-status-label failed">실패</span>
+                  <span class="daily-status-label failed">측정 실패</span>
                   <span class="daily-status-value" id="dailyFailedCount">0개 (0%)</span>
+                </div>
+                <div class="daily-status-group-label" style="margin-top: 10px;">Google CWV (LCP/CLS/INP)</div>
+                <div class="daily-status-item">
+                  <span class="daily-status-label good">CWV 통과</span>
+                  <span class="daily-status-value" id="dailyCwvPassCount">0개 (0%)</span>
+                </div>
+                <div class="daily-status-item">
+                  <span class="daily-status-label poor">CWV 미달</span>
+                  <span class="daily-status-value" id="dailyCwvFailCount">0개 (0%)</span>
                 </div>
               </div>
             </div>

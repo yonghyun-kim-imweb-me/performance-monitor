@@ -1791,6 +1791,15 @@ nav {
 .daily-status-label.poor { color: #dc3545; }
 .daily-status-label.failed { color: #6c757d; }
 
+.daily-status-group-label {
+  font-size: 0.75em;
+  font-weight: 700;
+  color: #999;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 0 4px;
+}
+
 .daily-status-value {
   font-size: 0.95em;
   font-weight: bold;
