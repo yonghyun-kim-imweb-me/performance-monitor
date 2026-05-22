@@ -225,6 +225,7 @@ function displayStatusDistribution(measurements) {
   const dailyFailedCount = document.getElementById('dailyFailedCount');
   const dailyCwvPassCount = document.getElementById('dailyCwvPassCount');
   const dailyCwvFailCount = document.getElementById('dailyCwvFailCount');
+  const dailyCwvMeasFailCount = document.getElementById('dailyCwvMeasFailCount');
 
   if (!dailyGoodCount || !dailyWarningCount || !dailyPoorCount || !dailyFailedCount) {
     console.warn('Daily status distribution 요소를 찾을 수 없습니다.');
@@ -239,6 +240,7 @@ function displayStatusDistribution(measurements) {
     dailyFailedCount.textContent = '0개 (0%)';
     if (dailyCwvPassCount) dailyCwvPassCount.textContent = '0개 (0%)';
     if (dailyCwvFailCount) dailyCwvFailCount.textContent = '0개 (0%)';
+    if (dailyCwvMeasFailCount) dailyCwvMeasFailCount.textContent = '0개 (0%)';
     return;
   }
 
@@ -291,17 +293,20 @@ function displayStatusDistribution(measurements) {
 
   const total = dailyMeasurements.length || 1;
 
-  // CWV 통과/실패 집계 (측정 성공한 것만 대상)
-  let cwvPass = 0, cwvFail = 0;
+  // CWV 통과/실패/측정실패 집계
+  let cwvPass = 0, cwvFail = 0, cwvMeasFail = 0;
   dailyMeasurements.forEach(m => {
-    if (!m.performance_score || m.performance_score === 0) return; // 측정 실패 제외
+    if (!m.performance_score || m.performance_score === 0) {
+      cwvMeasFail++;
+      return;
+    }
     const lcpOk = m.lcp != null && m.lcp <= 2.5;
     const clsOk = m.cls == null || m.cls <= 0.1;
     const inpOk = m.inp == null || m.inp <= 200;
     if (lcpOk && clsOk && inpOk) cwvPass++;
     else cwvFail++;
   });
-  const cwvTotal = cwvPass + cwvFail || 1;
+  const cwvTotal = dailyMeasurements.length || 1;
 
   // 날짜 표시 (한국시간)
   if (dailyStatusDate && latestDateKey) {
@@ -315,9 +320,10 @@ function displayStatusDistribution(measurements) {
   dailyPoorCount.textContent = `${statusCounts['Poor']}개 (${((statusCounts['Poor'] / total) * 100).toFixed(1)}%)`;
   dailyFailedCount.textContent = `${statusCounts['Failed']}개 (${((statusCounts['Failed'] / total) * 100).toFixed(1)}%)`;
 
-  // CWV 통과/실패
+  // CWV 통과/실패/측정실패
   if (dailyCwvPassCount) dailyCwvPassCount.textContent = `${cwvPass}개 (${((cwvPass / cwvTotal) * 100).toFixed(1)}%)`;
   if (dailyCwvFailCount) dailyCwvFailCount.textContent = `${cwvFail}개 (${((cwvFail / cwvTotal) * 100).toFixed(1)}%)`;
+  if (dailyCwvMeasFailCount) dailyCwvMeasFailCount.textContent = `${cwvMeasFail}개 (${((cwvMeasFail / cwvTotal) * 100).toFixed(1)}%)`;
 }
 
 // ==================== 네트워크 비교 ====================
