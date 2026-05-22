@@ -1278,47 +1278,55 @@ async function monitorMeasurementProgress(totalUrls) {
       
       console.log('측정 상태:', status);
       
-      if (status.completed > 0 || status.failed > 0) {
+      if (status.retrying) {
+        // 재시도 대기/진행 중
         updateLoadingProgress(
-          status.completed, 
+          status.completed,
           status.total,
-          status.failed > 0 
-            ? `완료: ${status.completed}, 실패: ${status.failed}` 
+          `🔄 실패 ${status.retryTotal}개 재시도 대기 중...`
+        );
+        noProgressCount = 0;
+      } else if (status.completed > 0 || status.failed > 0) {
+        updateLoadingProgress(
+          status.completed,
+          status.total,
+          status.failed > 0
+            ? `완료: ${status.completed}, 실패: ${status.failed}`
             : `완료: ${status.completed}/${status.total}`
         );
         noProgressCount = 0;
       } else {
         noProgressCount++;
       }
-      
+
       const totalProcessed = status.completed + status.failed;
-      const isFinished = !status.isRunning && totalProcessed >= status.total && totalProcessed > 0;
-      
+      const isFinished = !status.isRunning && !status.retrying && totalProcessed >= status.total && totalProcessed > 0;
+
       if (isFinished) {
         clearInterval(measurementCheckInterval);
-        
+
         const loadingTitle = document.getElementById('loadingTitle');
         const loadingMessage = document.getElementById('loadingMessage');
-        
+
         if (status.failed > 0) {
           if (loadingTitle) {
             loadingTitle.textContent = status.completed > 0 ? '⚠️ 측정 완료 (일부 실패)' : '❌ 측정 실패';
           }
           if (loadingMessage) {
-            loadingMessage.textContent = `성공: ${status.completed}개, 실패: ${status.failed}개`;
+            loadingMessage.textContent = `성공: ${status.completed}개, 최종 실패: ${status.failed}개 (재시도 포함)`;
           }
         } else {
           if (loadingTitle) loadingTitle.textContent = '✅ 측정 완료!';
           if (loadingMessage) loadingMessage.textContent = '모든 URL 측정 완료';
         }
-        
+
         setTimeout(() => {
           hideLoadingModal();
           loadDashboard();
-          
+
           if (status.failed > 0) {
             if (status.completed > 0) {
-              alert(`⚠️ 측정 완료\n성공: ${status.completed}개\n실패: ${status.failed}개\n\n서버 콘솔에서 실패 원인을 확인하세요.`);
+              alert(`⚠️ 측정 완료\n성공: ${status.completed}개\n최종 실패: ${status.failed}개 (재시도 포함)\n\n서버 콘솔에서 실패 원인을 확인하세요.`);
             } else {
               alert(`❌ 모든 측정 실패\n실패: ${status.failed}개\n\n서버 콘솔을 확인해주세요.`);
             }

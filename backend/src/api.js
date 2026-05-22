@@ -27,7 +27,10 @@ let measurementStatus = {
   isRunning: false,
   total: 0,
   completed: 0,
-  failed: 0
+  failed: 0,
+  retrying: false,
+  retryTotal: 0,
+  retryCompleted: 0
 };
 let measurementTimeout = null;
 
@@ -213,7 +216,10 @@ app.post('/api/measure', auth.authMiddleware, async (req, res) => {
       isRunning: true,
       total: urls.length,
       completed: 0,
-      failed: 0
+      failed: 0,
+      retrying: false,
+      retryTotal: 0,
+      retryCompleted: 0
     };
 
     // 타임아웃 설정 (180분)
@@ -231,23 +237,48 @@ app.post('/api/measure', auth.authMiddleware, async (req, res) => {
       network: network || 'all'
     });
 
-    // 비동기로 측정 실행
-    measureAndSave(urls).then(() => {
+    // 비동기로 측정 실행 (완료 후 실패 URL 자동 재시도 1회)
+    measureAndSave(urls).then(async (failedItems) => {
+      if (failedItems.length > 0) {
+        const retryDelaySec = 180; // 3분 대기
+        console.log(`\n🔄 실패 ${failedItems.length}개 URL → ${retryDelaySec / 60}분 후 자동 재시도...`);
+        measurementStatus.retrying = true;
+        measurementStatus.retryTotal = failedItems.length;
+        measurementStatus.retryCompleted = 0;
+
+        // 재시도 시간(대기 + 재시도) 확보를 위해 타임아웃 연장
+        if (measurementTimeout) clearTimeout(measurementTimeout);
+        measurementTimeout = setTimeout(() => {
+          if (isMeasurementRunning) {
+            console.log('\n⏱️  재시도 타임아웃');
+            isMeasurementRunning = false;
+            measurementStatus.isRunning = false;
+            measurementStatus.retrying = false;
+          }
+        }, (retryDelaySec + failedItems.length * 200) * 1000); // 대기 + URL당 최대 200초
+
+        await sleep(retryDelaySec * 1000);
+
+        // 재시도 전 실패 카운트 리셋 (재시도 결과로 덮어씀)
+        measurementStatus.failed = 0;
+        await measureAndSave(failedItems, true);
+      }
+
       isMeasurementRunning = false;
       measurementStatus.isRunning = false;
+      measurementStatus.retrying = false;
 
-      // 타임아웃 클리어
       if (measurementTimeout) {
         clearTimeout(measurementTimeout);
         measurementTimeout = null;
       }
 
-      console.log('\n✅ 모든 측정 완료!');
+      console.log('\n✅ 모든 측정 완료 (재시도 포함)!');
     }).catch(error => {
       isMeasurementRunning = false;
       measurementStatus.isRunning = false;
+      measurementStatus.retrying = false;
 
-      // 타임아웃 클리어
       if (measurementTimeout) {
         clearTimeout(measurementTimeout);
         measurementTimeout = null;
@@ -530,8 +561,11 @@ app.get('/api/suggestion-history', auth.authMiddleware, async (req, res) => {
 
 // ==================== 측정 함수 ====================
 
-async function measureAndSave(urls) {
-  console.log(`\n📊 ${urls.length}개 URL 측정 시작`);
+async function measureAndSave(urls, isRetry = false) {
+  const label = isRetry ? '🔄 재시도' : '📊 측정';
+  console.log(`\n${label} 시작: ${urls.length}개 URL`);
+
+  const failedItems = [];
 
   for (let i = 0; i < urls.length; i++) {
     const urlItem = urls[i];
@@ -548,10 +582,11 @@ async function measureAndSave(urls) {
       await supabase.saveMeasurement(result);
 
       measurementStatus.completed++;
-      console.log(`✅ 완료: ${measurementStatus.completed}/${urls.length}`);
+      console.log(`✅ 완료: ${measurementStatus.completed}/${measurementStatus.total}`);
 
     } catch (error) {
       measurementStatus.failed++;
+      failedItems.push(urlItem);
       console.error(`❌ 실패 (${i + 1}/${urls.length}): ${urlItem.url}`, error.message);
 
       try {
@@ -585,7 +620,8 @@ async function measureAndSave(urls) {
     }
   }
 
-  console.log(`\n🎉 측정 완료: 성공 ${measurementStatus.completed}개, 실패 ${measurementStatus.failed}개`);
+  console.log(`\n🎉 ${isRetry ? '재시도' : '측정'} 완료: 성공 ${measurementStatus.completed}개, 실패 ${measurementStatus.failed}개`);
+  return failedItems;
 }
 
 function sleep(ms) {
