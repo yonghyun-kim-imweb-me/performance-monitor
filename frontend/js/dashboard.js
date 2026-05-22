@@ -766,7 +766,7 @@ function displayMeasurements(measurements, network) {
   });
   
   if (averaged.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="12" style="text-align:center;">측정 데이터가 없습니다.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="14" style="text-align:center;">측정 데이터가 없습니다.</td></tr>';
     return;
   }
 
@@ -782,6 +782,8 @@ function displayMeasurements(measurements, network) {
       <td>${m.avg_fcp === '-' ? '-' : m.avg_fcp + 's'}</td>
       <td>${m.avg_lcp === '-' ? '-' : m.avg_lcp + 's'}</td>
       <td>${m.avg_tbt === '-' ? '-' : m.avg_tbt + 'ms'}</td>
+      <td>${m.avg_cls != null ? m.avg_cls.toFixed(3) : '-'}</td>
+      <td>${m.avg_inp != null ? Math.round(m.avg_inp) + 'ms' : '-'}</td>
       <td>
         <button onclick="showDetailModal('${m.url}', '${m.network}')" class="btn btn-sm btn-primary">
           상세보기
@@ -982,7 +984,7 @@ function displayHistoryTable(history) {
   }
 
   if (history.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;">측정 이력이 없습니다.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="11" style="text-align:center;">측정 이력이 없습니다.</td></tr>';
     return;
   }
 
@@ -1007,6 +1009,8 @@ function displayHistoryTable(history) {
       <td>${hasValidScore && h.fcp != null ? h.fcp.toFixed(2) + 's' : '-'}</td>
       <td>${hasValidScore && h.lcp != null ? h.lcp.toFixed(2) + 's' : '-'}</td>
       <td>${hasValidScore && h.tbt != null ? Math.round(h.tbt) + 'ms' : '-'}</td>
+      <td>${hasValidScore && h.cls != null ? h.cls.toFixed(3) : '-'}</td>
+      <td>${hasValidScore && h.inp != null ? Math.round(h.inp) + 'ms' : '-'}</td>
       <td>${hasValidScore && h.speed_index != null ? h.speed_index.toFixed(2) + 's' : '-'}</td>
     </tr>
   `;

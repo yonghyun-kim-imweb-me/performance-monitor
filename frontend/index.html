@@ -462,13 +462,31 @@
                       </span>
                     </span>
                   </th>
+                  <th style="width: 70px;">
+                    <span class="tooltip-header">
+                      CLS
+                      <span class="tooltip-text">
+                        <strong>Cumulative Layout Shift</strong>
+                        페이지 로딩 중 예상치 못한 레이아웃 이동 정도. 낮을수록 안정적입니다. (좋음: 0.1 이하)
+                      </span>
+                    </span>
+                  </th>
+                  <th style="width: 70px;">
+                    <span class="tooltip-header">
+                      INP
+                      <span class="tooltip-text">
+                        <strong>Interaction to Next Paint</strong>
+                        사용자 인터랙션 후 화면 반응까지 걸리는 시간(ms). CrUX field data 기반. (좋음: 200ms 이하)
+                      </span>
+                    </span>
+                  </th>
                   <th style="width: 90px;">상세보기</th>
                   <th style="width: 70px;">측정횟수</th>
                 </tr>
               </thead>
               <tbody id="resultsTableBody">
                 <tr>
-                  <td colspan="11" style="text-align:center;">
+                  <td colspan="14" style="text-align:center;">
                     데이터를 불러오는 중...
                   </td>
                 </tr>
@@ -717,6 +735,24 @@
                     </th>
                     <th>
                       <span class="tooltip-header">
+                        CLS
+                        <span class="tooltip-text">
+                          <strong>Cumulative Layout Shift</strong>
+                          페이지 로딩 중 예상치 못한 레이아웃 이동 정도. 낮을수록 안정적입니다. (좋음: 0.1 이하)
+                        </span>
+                      </span>
+                    </th>
+                    <th>
+                      <span class="tooltip-header">
+                        INP
+                        <span class="tooltip-text">
+                          <strong>Interaction to Next Paint</strong>
+                          사용자 인터랙션 후 화면 반응까지 걸리는 시간(ms). CrUX field data 기반. (좋음: 200ms 이하)
+                        </span>
+                      </span>
+                    </th>
+                    <th>
+                      <span class="tooltip-header">
                         Speed Index
                         <span class="tooltip-text">
                           <strong>Speed Index</strong>
@@ -728,7 +764,7 @@
                 </thead>
                 <tbody id="historyTableBody">
                   <tr>
-                    <td colspan="9" style="text-align:center;">
+                    <td colspan="11" style="text-align:center;">
                       데이터를 불러오는 중...
                     </td>
                   </tr>
