@@ -548,6 +548,12 @@ function displayLcpTrend(measurements) {
     return found ? parseFloat(found.avg.toFixed(2)) : null;
   });
 
+  // Mobile 5G 추정 (4G × 0.3 — convertTo5G 함수와 동일 계수)
+  const mobile5gLcp = allDates.map(date => {
+    const found = mobileByDate.find(d => d.date === date);
+    return found ? parseFloat((found.avg * 0.3).toFixed(2)) : null;
+  });
+
   const desktopLcp = allDates.map(date => {
     const found = desktopByDate.find(d => d.date === date);
     return found ? parseFloat(found.avg.toFixed(2)) : null;
@@ -562,12 +568,21 @@ function displayLcpTrend(measurements) {
       labels: allDates,
       datasets: [
         {
-          label: '📱 Mobile LCP',
+          label: '📱 Mobile 4G LCP',
           data: mobileLcp,
           borderColor: 'rgb(75, 192, 192)',
           backgroundColor: 'rgba(75, 192, 192, 0.1)',
           tension: 0.1,
           spanGaps: true
+        },
+        {
+          label: '📱 Mobile 5G 예상 LCP',
+          data: mobile5gLcp,
+          borderColor: 'rgb(255, 159, 64)',
+          backgroundColor: 'rgba(255, 159, 64, 0.1)',
+          tension: 0.1,
+          spanGaps: true,
+          borderDash: [4, 2]
         },
         {
           label: '💻 Desktop LCP',
