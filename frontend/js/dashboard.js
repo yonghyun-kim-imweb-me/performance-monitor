@@ -171,6 +171,7 @@ async function loadDashboard() {
     displayStatusDistribution(allMeasurements);
     displayNetworkComparison(allMeasurements);
     displayPerformanceTrend(allMeasurements);
+    displayLcpTrend(allMeasurements);
     renderPageComparison(allMeasurements);
     displayMeasurements(allMeasurements, currentNetworkTab);
     populateFilters(allMeasurements);
@@ -493,6 +494,124 @@ function displayPerformanceTrend(measurements) {
             display: true,
             text: '날짜 (한국시간)'
           }
+        }
+      }
+    }
+  });
+}
+
+// ==================== LCP 추이 차트 ====================
+
+function displayLcpTrend(measurements) {
+  const canvas = document.getElementById('lcpTrendChart');
+  if (!canvas) return;
+
+  const ctx = canvas.getContext('2d');
+  if (window.lcpTrendChartInstance) {
+    window.lcpTrendChartInstance.destroy();
+  }
+
+  const days180Ago = new Date();
+  days180Ago.setDate(days180Ago.getDate() - 180);
+
+  const recentData = measurements.filter(m => {
+    return new Date(m.measured_at) >= days180Ago && m.lcp > 0;
+  });
+
+  const mobileData = recentData.filter(m => m.network === 'Mobile');
+  const desktopData = recentData.filter(m => m.network === 'Desktop');
+
+  function groupByDate(data) {
+    const grouped = {};
+    data.forEach(m => {
+      const koreaDate = new Date(new Date(m.measured_at).getTime() + 9 * 60 * 60 * 1000);
+      const dateKey = koreaDate.toISOString().split('T')[0];
+      if (!grouped[dateKey]) grouped[dateKey] = [];
+      grouped[dateKey].push(m.lcp);
+    });
+    return Object.keys(grouped).sort().map(date => ({
+      date,
+      avg: grouped[date].reduce((a, b) => a + b, 0) / grouped[date].length
+    }));
+  }
+
+  const mobileByDate = groupByDate(mobileData);
+  const desktopByDate = groupByDate(desktopData);
+
+  const allDates = [...new Set([
+    ...mobileByDate.map(d => d.date),
+    ...desktopByDate.map(d => d.date)
+  ])].sort();
+
+  const mobileLcp = allDates.map(date => {
+    const found = mobileByDate.find(d => d.date === date);
+    return found ? parseFloat(found.avg.toFixed(2)) : null;
+  });
+
+  const desktopLcp = allDates.map(date => {
+    const found = desktopByDate.find(d => d.date === date);
+    return found ? parseFloat(found.avg.toFixed(2)) : null;
+  });
+
+  // Google CWV Good 기준선 (2.5s)
+  const goodLine = allDates.map(() => 2.5);
+
+  window.lcpTrendChartInstance = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: allDates,
+      datasets: [
+        {
+          label: '📱 Mobile LCP',
+          data: mobileLcp,
+          borderColor: 'rgb(75, 192, 192)',
+          backgroundColor: 'rgba(75, 192, 192, 0.1)',
+          tension: 0.1,
+          spanGaps: true
+        },
+        {
+          label: '💻 Desktop LCP',
+          data: desktopLcp,
+          borderColor: 'rgb(153, 102, 255)',
+          backgroundColor: 'rgba(153, 102, 255, 0.1)',
+          tension: 0.1,
+          spanGaps: true
+        },
+        {
+          label: 'Good 기준 (2.5s)',
+          data: goodLine,
+          borderColor: 'rgba(40, 167, 69, 0.7)',
+          borderDash: [6, 4],
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: false,
+          spanGaps: true
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: { display: true, position: 'top' },
+        tooltip: {
+          mode: 'index',
+          intersect: false,
+          callbacks: {
+            label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y != null ? ctx.parsed.y.toFixed(2) + 's' : '-'}`
+          }
+        }
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          title: { display: true, text: 'LCP (초)' },
+          ticks: {
+            callback: val => val + 's'
+          }
+        },
+        x: {
+          title: { display: true, text: '날짜 (한국시간)' }
         }
       }
     }
