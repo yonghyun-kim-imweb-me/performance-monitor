@@ -454,29 +454,39 @@ function displayPerformanceTrend(measurements) {
   
   const mobileByDate = groupByDate(mobileData);
   const desktopByDate = groupByDate(desktopData);
-  
+
+  const mobile5gData = convertTo5G(mobileData);
+  const mobile5gByDate = groupByDate(mobile5gData);
+
   const allDates = [...new Set([
     ...mobileByDate.map(d => d.date),
     ...desktopByDate.map(d => d.date)
   ])].sort();
-  
+
   const mobileScores = allDates.map(date => {
     const found = mobileByDate.find(d => d.date === date);
-    return found ? found.avg : null;
+    return found ? Math.round(found.avg) : null;
   });
-  
+
+  const mobile5gScores = allDates.map(date => {
+    const found = mobile5gByDate.find(d => d.date === date);
+    return found ? Math.round(found.avg) : null;
+  });
+
   const desktopScores = allDates.map(date => {
     const found = desktopByDate.find(d => d.date === date);
-    return found ? found.avg : null;
+    return found ? Math.round(found.avg) : null;
   });
-  
+
+  const goodLine = allDates.map(() => 90);
+
   window.trendChartInstance = new Chart(ctx, {
     type: 'line',
     data: {
       labels: allDates,
       datasets: [
         {
-          label: '📱 Mobile',
+          label: '📱 Mobile 4G',
           data: mobileScores,
           borderColor: 'rgb(75, 192, 192)',
           backgroundColor: 'rgba(75, 192, 192, 0.1)',
@@ -484,11 +494,30 @@ function displayPerformanceTrend(measurements) {
           spanGaps: true
         },
         {
+          label: '📱 Mobile 5G 예상',
+          data: mobile5gScores,
+          borderColor: 'rgb(255, 159, 64)',
+          backgroundColor: 'rgba(255, 159, 64, 0.1)',
+          tension: 0.1,
+          spanGaps: true,
+          borderDash: [4, 2]
+        },
+        {
           label: '💻 Desktop',
           data: desktopScores,
           borderColor: 'rgb(153, 102, 255)',
           backgroundColor: 'rgba(153, 102, 255, 0.1)',
           tension: 0.1,
+          spanGaps: true
+        },
+        {
+          label: 'Good 기준 (90점)',
+          data: goodLine,
+          borderColor: 'rgba(40, 167, 69, 0.7)',
+          borderDash: [6, 4],
+          borderWidth: 1.5,
+          pointRadius: 0,
+          fill: false,
           spanGaps: true
         }
       ]
