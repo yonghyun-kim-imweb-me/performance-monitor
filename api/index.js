@@ -7,12 +7,22 @@ const cors = require('cors');
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_KEY = process.env.SUPABASE_KEY;
 
-// JWT 설정
+// JWT 설정 — 환경변수 미설정 시 startup 거부 (하드코딩 fallback 제거)
 const jwt = require('jsonwebtoken');
-const JWT_SECRET = process.env.JWT_SECRET || 'imweb-performance-monitor-secret-key-2024';
-const SHARED_PASSWORD = process.env.SHARED_PASSWORD || 'qaai1234@!';
-const ALLOWED_DOMAIN = '@imweb.me';
-const ADMIN_EMAIL = 'changbok.lee@imweb.me';
+function required(name) {
+  const v = process.env[name];
+  if (!v || v.trim() === '') {
+    throw new Error(
+      `[FATAL] ${name} 환경변수가 설정되지 않았습니다. ` +
+      `보안상 fallback 미제공 (Vercel env에 JWT_SECRET, SHARED_PASSWORD 설정 필수).`
+    );
+  }
+  return v;
+}
+const JWT_SECRET = required('JWT_SECRET');
+const SHARED_PASSWORD = required('SHARED_PASSWORD');
+const ALLOWED_DOMAIN = process.env.ALLOWED_EMAIL_DOMAIN || '@imweb.me';
+const ADMIN_EMAIL = (process.env.ADMIN_EMAIL || 'changbok.lee@imweb.me').toLowerCase();
 
 const app = express();
 app.use(cors());

@@ -1,13 +1,20 @@
 const jwt = require('jsonwebtoken');
 
-// JWT 비밀키 (환경변수에서 가져오거나 기본값 사용)
-const JWT_SECRET = process.env.JWT_SECRET || 'imweb-performance-monitor-secret-key-2024';
+// 환경변수 미설정 시 startup 거부 — 하드코딩 fallback 제거
+function required(name) {
+  const v = process.env[name];
+  if (!v || v.trim() === '') {
+    throw new Error(
+      `[FATAL] ${name} 환경변수가 설정되지 않았습니다. ` +
+      `보안상 fallback 미제공 (Vercel/사내 모두 env 주입 필수).`
+    );
+  }
+  return v;
+}
 
-// 공용 비밀번호
-const SHARED_PASSWORD = process.env.SHARED_PASSWORD || 'qaai1234@!';
-
-// 허용된 이메일 도메인
-const ALLOWED_DOMAIN = '@imweb.me';
+const JWT_SECRET = required('JWT_SECRET');
+const SHARED_PASSWORD = required('SHARED_PASSWORD');
+const ALLOWED_DOMAIN = process.env.ALLOWED_EMAIL_DOMAIN || '@imweb.me';
 
 // 이메일 도메인 검증
 function validateEmailDomain(email) {
